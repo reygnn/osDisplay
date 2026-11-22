@@ -49,7 +49,7 @@ SHOT=$SMOKE_DIR/ui.png
 ERR_SHOT=$OSD_DIR/build/ui-last.png
 BG=c4c4c4      # mtk's default face, mwc's client palette: the frame without the keyboard
 SEL=2e5a8c     # activeBackground: the frame with the keyboard, and the bars
-TRACK=acacac   # a bar's empty part: mtk's trough, the face 12 % towards black
+TRACK=d6d6d6   # a bar's empty part: mtk's list, the face 30 % towards white
 LIGHT=e6e6e6   # Motif 2.3.8's light shadow of the face, as mwc's frames
 DARK=6c6c6c    # and its dark one
 OUT=$((3 + 6))          # frame and padding: where the first field starts
@@ -385,7 +385,7 @@ printf '%s\n' 'Mwm*basicBackground: #d0d0d0' 'Mwm*activeBackground: #208020' \
 set_stat "1000 0" "0 1000"
 start_osd
 frame_is "the face from Mwm*basicBackground, not Mwm*background" d0d0d0
-SEL=208020 TRACK=b7b7b7
+SEL=208020 TRACK=dedede
 core_is 0 100
 core_is 1 0
 focus
@@ -397,7 +397,7 @@ SEL=ff0000
 core_is 0 100
 core_is 1 0
 quits_on q
-SEL=2e5a8c TRACK=acacac
+SEL=2e5a8c TRACK=d6d6d6
 sed -i '/ackground:/d' "$XDG_CONFIG_HOME/mwc/mwmrc"
 
 # rgb: takes hex digits only, not the sign strtoul would read; a line of the mwmrc

@@ -61,8 +61,8 @@ offline keeps an empty bar, and the swap bar stays after `swapoff`.
 It draws only mwm's thin border, no title bar, buttons or resize handles. The border
 takes the active colour while osDisplay has the keyboard. The colours are mtk's, the
 same for all of mwc's clients: the face is `Mwm*basicBackground` from the mwmrc, else
-`#c4c4c4`, a bar's empty part mtk's trough; the bars and the border with the keyboard
-`MWC_ACTIVE`, else `Mwm*activeBackground`, else `#2e5a8c`.
+`#c4c4c4`, a bar's empty part mtk's list colour; the bars and the border with the
+keyboard `MWC_ACTIVE`, else `Mwm*activeBackground`, else `#2e5a8c`.
 
 A new sample is drawn only when a bar changes by a pixel.
 

@@ -84,8 +84,8 @@ static void theme_init(void)
 {
 	mtk_theme_load(&theme);
 	/* The empty part of a bar, so that bars at 0 still show where they are:
-	 * mtk's trough. */
-	px_track = theme.trough;
+	 * mtk's list colour, lighter than the face. */
+	px_track = theme.list.bg;
 
 	PangoFontDescription *desc = mtk_dock_font("osDisplay");
 	PangoLayout *l = mtk_layout_new(desc);
