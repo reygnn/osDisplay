@@ -1,5 +1,6 @@
 /* color_test.c - color.c: mwc's Motif shades and text, WCAG, colour names. */
 #include "../../mtk.h"
+#include "../../mwc_color.h"
 #include "unit.h"
 
 TEST(mix)
@@ -26,6 +27,16 @@ TEST(shade)
 	s = mtk_shade(0x2e5e3e, 0);
 	CHECK_INT(s.top, 0x9bb2a2);
 	CHECK_INT(s.bot, 0x142a1c);
+	s = mtk_shade(0xc6c1aa, 0);
+	CHECK(s.top == 0xe7e5db && s.bot == 0x6b685c);
+	s = mtk_shade(0xaaaaaa, 0);
+	CHECK(s.top == 0xdadada && s.bot == 0x5a5a5a);
+	s = mtk_shade(COLOR_ACTIVE, 0);
+	CHECK(s.top == 0x9db2c9 && s.bot == 0x152a42);
+	s = mtk_shade(COLOR_INACTIVE, 0);
+	CHECK(s.top == 0xdfdfdf && s.bot == 0x616161);
+	s = mtk_shade(COLOR_BASIC, 0);
+	CHECK(s.top == 0xe6e6e6 && s.bot == 0x6c6c6c);
 	/* Light: both darker. */
 	s = mtk_shade(0xf0f0f0, 0);
 	CHECK_INT(s.top, 0xc0c0c0);
@@ -58,6 +69,11 @@ TEST(text_color)
 	CHECK_INT(mtk_text_color(0x000000), 0xffffff);
 	CHECK_INT(mtk_text_color(0xaeb2c3), 0x000000);  /* the default frame, at 71% */
 	CHECK_INT(mtk_text_color(0x7387ad), 0xffffff);  /* the focused one, at 55% */
+	CHECK_INT(mtk_text_color(0xc6c1aa), 0x000000);  /* at 74% */
+	CHECK_INT(mtk_text_color(0xaaaaaa), 0xffffff);  /* at 67% */
+	CHECK_INT(mtk_text_color(COLOR_ACTIVE), 0xffffff);
+	CHECK_INT(mtk_text_color(COLOR_INACTIVE), 0x000000);    /* at 71%, no rule of its own */
+	CHECK_INT(mtk_text_color(COLOR_BASIC), 0x000000);
 	CHECK_INT(mtk_text_color(0x8a0303), 0xffffff);
 	CHECK_INT(mtk_text_color(0xffff00), 0x000000);
 	CHECK_INT(mtk_text_color(0xffd700), 0xffffff);  /* gold: mwm's is white too */
@@ -101,10 +117,59 @@ TEST(readable)
 	CHECK_INT(mtk_readable(0x808080, 0x808080, 0x909090), 0x909090);
 }
 
+/* mtk_apart(bg, c) is c a whole number of twentieths towards black or white, and a
+ * twentieth less falls short. */
+static int apart_minimal(uint32_t bg, uint32_t c, float r)
+{
+	uint32_t got = mtk_apart(bg, c, r);
+	for (int k = 1; k <= 20; k++)
+		for (int w = 0; w < 2; w++) {
+			uint32_t to = w ? 0xffffff : 0x000000;
+			if (mtk_mix(c, to, k / 20.0f) == got)
+				return mtk_contrast_ratio(bg, mtk_mix(c, to, (k - 1) / 20.0f)) < r;
+		}
+	return 0;
+}
+
+/* A selection on a list: moved only as far as it needs, the shorter way. */
+TEST(apart)
+{
+	CHECK_INT(mtk_apart(0xc4c4c4, 0x7387ad, 2.0f), 0x7387ad);       /* 2.2:1, as is */
+	/* Base: #c6c1aa on the list #c4c4c4 has 1.04:1; white can't get to 2:1. */
+	uint32_t c = mtk_apart(0xc4c4c4, 0xc6c1aa, 2.0f);
+	CHECK(mtk_contrast_ratio(0xc4c4c4, c) >= 2.0f);
+	CHECK(mtk_luminance(c) < mtk_luminance(0xc6c1aa));
+	CHECK(mtk_contrast_ratio(0xc4c4c4, mtk_mix(c, 0xc6c1aa, 0.06f)) < 2.0f);
+	/* A twentieth at a time: the step before falls short. */
+	static const uint32_t pair[][2] = {
+		{ 0xc4c4c4, 0xc6c1aa }, { 0xa18fa1, 0x9991a6 }, { 0x404040, 0x505050 },
+		{ 0xe0e0e0, 0xd0d8e0 }, { 0x9b9b9b, 0x8c8c8c }, { 0x303848, 0x384050 },
+	};
+	for (size_t i = 0; i < sizeof pair / sizeof pair[0]; i++)
+		CHECK(apart_minimal(pair[i][0], pair[i][1], 2.0f));
+	/* On a dark list the lighter way is the shorter one. */
+	c = mtk_apart(0x404040, 0x505050, 2.0f);
+	CHECK(mtk_luminance(c) > mtk_luminance(0x505050));
+	CHECK(mtk_contrast_ratio(0x404040, c) >= 2.0f);
+	/* Out of reach: black or white, whichever has more. */
+	CHECK_INT(mtk_apart(0x808080, 0x808080, 20.0f), 0x000000);
+	CHECK_INT(mtk_apart(0x202020, 0x202020, 20.0f), 0xffffff);
+}
+
 static int color(const char *s, uint32_t *c)
 {
 	*c = 0xdeadbe;
 	return mtk_parse_color(s, c);
+}
+
+/* The defaults mwc and mtk share. */
+TEST(defaults)
+{
+	CHECK_INT(COLOR_ACTIVE, 0x2e5a8c);
+	CHECK_INT(COLOR_INACTIVE, 0xb4b4b4);
+	CHECK_INT(COLOR_BASIC, 0xc4c4c4);
+	CHECK_INT(COLOR_TEXT, 0x000000);
+	CHECK_INT(COLOR_ROOT, 0x5b7792);
 }
 
 TEST(parse_color)
@@ -142,6 +207,8 @@ int main(void)
 	RUN(wcag);
 	RUN(dimmed);
 	RUN(readable);
+	RUN(apart);
+	RUN(defaults);
 	RUN(parse_color);
 	return unit_done();
 }
