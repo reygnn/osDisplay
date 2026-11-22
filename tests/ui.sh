@@ -47,12 +47,11 @@ SISTERS_LOG=$OSD_DIR/build/ui-sisters.log
 : >"$SISTERS_LOG"
 SHOT=$SMOKE_DIR/ui.png
 ERR_SHOT=$OSD_DIR/build/ui-last.png
-BG=aaaaaa      # mwc's default background, IRIX Base: the frame without the keyboard
-SEL=c6c1aa     # activeBackground: the frame with the keyboard, and the bars
-TRACK=969696   # a bar's empty part: the background mixed 12 % towards black, not
-               # 25 % as mwc's trough, which is as bright as the bar
-LIGHT=dadada   # Motif 2.3.8's light shadow of the background, as mwc's frames
-DARK=5a5a5a    # and its dark one
+BG=c4c4c4      # mtk's default face, mwc's client palette: the frame without the keyboard
+SEL=2e5a8c     # activeBackground: the frame with the keyboard, and the bars
+TRACK=acacac   # a bar's empty part: mtk's trough, the face 12 % towards black
+LIGHT=e6e6e6   # Motif 2.3.8's light shadow of the face, as mwc's frames
+DARK=6c6c6c    # and its dark one
 OUT=$((3 + 6))          # frame and padding: where the first field starts
 IN=$((OUT + 2 + 2))     # and its bevel and the padding to its bars
 BAR=8 STEP=10           # a bar's width, and the distance to the next one
@@ -378,26 +377,27 @@ echo "ok: an interval out of range or not a number is refused"
 
 # ---- the colours -------------------------------------------------------------------------
 
-# MWC_ACTIVE fills the bars, MWC_INACTIVE is the face and darkened the track; the
-# mwmrc comes second.
-printf '%s\n' 'Mwm*background: #d0d0d0' 'Mwm*activeBackground: #208020' \
-	>>"$XDG_CONFIG_HOME/mwc/mwmrc"
+# The active colour fills the bars, Mwm*basicBackground is the face and darkened the
+# track; MWC_ACTIVE comes before the mwmrc. Mwm*background and MWC_INACTIVE are
+# mwc's frames' alone.
+printf '%s\n' 'Mwm*basicBackground: #d0d0d0' 'Mwm*activeBackground: #208020' \
+	'Mwm*background: #102030' >>"$XDG_CONFIG_HOME/mwc/mwmrc"
 set_stat "1000 0" "0 1000"
 start_osd
-frame_is "the face from the mwmrc" d0d0d0
+frame_is "the face from Mwm*basicBackground, not Mwm*background" d0d0d0
 SEL=208020 TRACK=b7b7b7
 core_is 0 100
 core_is 1 0
 focus
 frame_is "the active colour from the mwmrc" $SEL
 quits_on q
-MWC_INACTIVE='#c0c0c0' MWC_ACTIVE='rgb:f/0/0' start_osd
-frame_is "the face from MWC_INACTIVE" c0c0c0
-SEL=ff0000 TRACK=a9a9a9
+MWC_INACTIVE='#405060' MWC_ACTIVE='rgb:f/0/0' start_osd
+frame_is "the face not from MWC_INACTIVE" d0d0d0
+SEL=ff0000
 core_is 0 100
 core_is 1 0
 quits_on q
-SEL=c6c1aa TRACK=969696
+SEL=2e5a8c TRACK=acacac
 sed -i '/ackground:/d' "$XDG_CONFIG_HOME/mwc/mwmrc"
 
 # rgb: takes hex digits only, not the sign strtoul would read; a line of the mwmrc

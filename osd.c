@@ -7,9 +7,10 @@
  * the seat, the cursor, the colours and the bevels. One bar per core, left to right
  * in a sunken field, and beside it a field with a bar for memory and one for swap.
  * The window is as high as the sister tools with the same font, so they line up in
- * mwc's dock; more cores make it wider, never higher. It reads the same colours as
- * mwc: MWC_INACTIVE / MWC_ACTIVE from the environment, else Mwm*background and
- * Mwm*activeBackground from ~/.config/mwc/mwmrc, else the Motif defaults.
+ * mwc's dock; more cores make it wider, never higher. Its colours are mtk's, the
+ * same for all of mwc's clients: the face Mwm*basicBackground from
+ * ~/.config/mwc/mwmrc, else #c4c4c4; the bars and the border with the keyboard
+ * MWC_ACTIVE, else Mwm*activeBackground, else #2e5a8c. None of its own.
  *
  * It asks for no server-side decoration and draws only mwm's thin border, which
  * takes the active colour while it has the keyboard, as mwc's frames do.
@@ -82,9 +83,9 @@ static int bar_max;             /* a full bar's height */
 static void theme_init(void)
 {
 	mtk_theme_load(&theme);
-	/* The empty part of a bar, so that bars at 0 still show where they are. Not
-	 * mwc's trough at 0.25: that is as bright as the default bar. */
-	px_track = mtk_mix(theme.inactive.bg, 0x000000, 0.12f);
+	/* The empty part of a bar, so that bars at 0 still show where they are:
+	 * mtk's trough. */
+	px_track = theme.trough;
 
 	PangoFontDescription *desc = mtk_dock_font("osDisplay");
 	PangoLayout *l = mtk_layout_new(desc);
@@ -346,7 +347,7 @@ int main(int argc, char **argv)
 		else    /* asked for, it goes to stdout as mwc's; refused, to stderr */
 			fprintf(help ? stdout : stderr, "usage: osDisplay [-v]\n"
 				"Environment: OSD_INTERVAL (milliseconds, default 1000), "
-				"MWC_INACTIVE, MWC_ACTIVE,\n"
+				"MWC_ACTIVE,\n"
 				"OSD_PROC (default /proc).\n");
 		/* A full disk or a closed stdout is no success: fully buffered, the
 		 * write only fails here. */

@@ -59,9 +59,10 @@ stderr. More cores make it wider, never higher. It never shrinks: a core that go
 offline keeps an empty bar, and the swap bar stays after `swapoff`.
 
 It draws only mwm's thin border, no title bar, buttons or resize handles. The border
-takes the active colour while osDisplay has the keyboard. The colours are mwc's:
-`MWC_INACTIVE` and `MWC_ACTIVE` from the environment, else `Mwm*background` and
-`Mwm*activeBackground` from the mwmrc, else the Motif defaults.
+takes the active colour while osDisplay has the keyboard. The colours are mtk's, the
+same for all of mwc's clients: the face is `Mwm*basicBackground` from the mwmrc, else
+`#c4c4c4`, a bar's empty part mtk's trough; the bars and the border with the keyboard
+`MWC_ACTIVE`, else `Mwm*activeBackground`, else `#2e5a8c`.
 
 A new sample is drawn only when a bar changes by a pixel.
 
@@ -80,7 +81,7 @@ With Alt, Super or Ctrl held no key acts, except Ctrl+Q and Ctrl+W.
 | Variable | Default | |
 |---|---|---|
 | `OSD_INTERVAL` | `1000` | milliseconds between two samples, 100 to 3600000 |
-| `MWC_INACTIVE`, `MWC_ACTIVE` | `#aaaaaa`, `#c6c1aa` | background; the bars and the border with the keyboard |
+| `MWC_ACTIVE` | `#2e5a8c` | the bars and the border with the keyboard |
 | `OSD_PROC` | `/proc` | where `stat` and `meminfo` are read, for the tests |
 
 
