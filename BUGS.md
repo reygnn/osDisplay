@@ -12,21 +12,6 @@ in CAVEATS.md.
 More than about 3270 cores leave the window black at every scale. Cores from number
 4096 on get no bar.
 
-### Input
-
-A seat beyond the first eight is taken only if it is announced again after the others
-went.
-
-### Keys
-
-q, Ctrl+Q and Ctrl+W are matched by the symbol of the active keyboard layout. With a
-layout without Latin letters, such as Cyrillic or Greek, only Esc quits.
-
-### Drawing
-
-While the window is hidden, it gets no frames and does not draw. Shown again, it may
-show the old bars for one frame.
-
 
 ## Outside osDisplay
 

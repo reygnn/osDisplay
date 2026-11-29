@@ -31,10 +31,11 @@ a viewport shows it at its size over the scale. Without wp_viewporter it gets th
 largest buffer scale that does divide it and is that much larger than elsewhere.
 
 
-## Input
+## From mtk
 
-It keeps the first eight seats the compositor announces and takes the oldest one left
-when its seat goes.
+Seats, the quit keys with a keymap without any Latin layout, and the old bars for
+one frame after the window was hidden are mtk's: its CAVEATS.md, "Input" and
+"Windows".
 
 
 ## Numbers
