@@ -17,14 +17,6 @@ More than about 3270 cores leave the window black at every scale. Cores from num
 A seat beyond the first eight is taken only if it is announced again after the others
 went.
 
-### Numbers
-
-The first sample after the start, and after a core comes back, is the average since
-boot, not the load of the moment.
-
-Memory needs `MemAvailable` in `/proc/meminfo`, which Linux has since 3.14. Without it
-memory shows as full.
-
 ### Keys
 
 q, Ctrl+Q and Ctrl+W are matched by the symbol of the active keyboard layout. With a

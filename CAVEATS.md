@@ -41,6 +41,14 @@ when its seat goes.
 
 There are no numbers and no labels, only bars.
 
+The first sample after the start is the average since boot, so that the window does
+not start empty for an interval. A core that comes or comes back later starts from
+that sample and stays empty until the next.
+
+Memory in use is read from `MemAvailable`, which Linux has since 3.14. There is no
+estimate without it, as osDisplay needs 3.17 for `memfd_create` anyway; a `/proc`
+without it shows memory as full.
+
 Steal time counts as busy: in a virtual machine on a busy host an idle core can show
 a high bar.
 

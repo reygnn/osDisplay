@@ -128,11 +128,13 @@ static void set_h(int *h, int v)
 	}
 }
 
-/* The cpuN lines of /proc/stat. The load is what changed since the last sample;
- * the first one, and one after a core comes back, shows the average since boot. */
+/* The cpuN lines of /proc/stat. The load is what changed since the last sample.
+ * The very first sample shows the average since boot, so the window does not start
+ * empty; a core that comes or comes back later starts from a baseline instead, as its
+ * counters stood still while it was offline. */
 static void read_stat(void)
 {
-	static int warned;
+	static int warned, sampled;
 	FILE *f = proc_open("stat");
 	if (!f) {
 		if (!warned++)
@@ -170,8 +172,9 @@ static void read_stat(void)
 		struct core *c = &cores[n];
 		/* Otherwise the bar stays. Linux never resets these counters, but idle
 		 * and iowait are read one after the other and can step back a little
-		 * when a task leaves iowait in between: that is no new load. */
-		if (total > c->total && busy >= c->busy)
+		 * when a task leaves iowait in between: that is no new load. Without a
+		 * baseline (total 0) only the very first sample draws. */
+		if ((c->total || !sampled) && total > c->total && busy >= c->busy)
 			set_h(&c->h, bar(busy - c->busy, total - c->total));
 		c->busy = busy;
 		c->total = total;
@@ -179,6 +182,7 @@ static void read_stat(void)
 	}
 	free(line);
 	fclose(f);
+	sampled = 1;
 	for (int i = 0; i < ncores; i++)
 		if (!cores[i].seen) {
 			/* Offline: an empty bar, and the next sample starts afresh. */

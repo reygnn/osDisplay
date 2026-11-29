@@ -48,8 +48,8 @@ order; the right one a bar for memory and, once there has been swap, one for swa
 bar fills from the bottom in the active colour; its empty part is a little darker
 than the background.
 
-A core's bar shows its load since the last sample, the first one the average since
-boot. Memory in use is what `MemAvailable` in `/proc/meminfo` does not count, so the
+A core's bar shows its load since the last sample, the first after the start the average
+since boot. Memory in use is what `MemAvailable` in `/proc/meminfo` does not count, so the
 cache the kernel can drop counts as free.
 
 The window is as high as deskControl, pulseControl and digitalClock, so they line up

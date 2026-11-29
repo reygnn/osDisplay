@@ -279,13 +279,24 @@ core_is 3 10
 core_is 1 0
 core_is 2 75
 
-# Core 0 goes offline: an empty bar. Back again, its first value is since boot.
+# Core 0 goes offline: an empty bar. Back again, its counters stood still while it was
+# away: the first sample is its baseline, not 30 % since boot, and the bar stays empty
+# until the next. Core 3 shows that the sample was read.
 set_stat - "1000 990" "1250 750" "320 980"
 core_is 0 0
-set_stat "300 700" "1000 990" "1250 750" "320 980"
-core_is 0 30
+set_stat "300 700" "1000 990" "1250 750" "370 1030"
+core_is 3 50
+core_is 0 0
+set_stat "400 800" "1000 990" "1250 750" "370 1030"
+core_is 0 50
 
 # The cache the kernel can drop is free memory.
+set_mem 4000 3000
+mem_is 0 "memory" 25
+# Without MemAvailable, which every kernel osDisplay runs on has, memory shows as full.
+printf 'MemTotal: 4000 kB\nMemFree: 3000 kB\n' >"$PROC/meminfo.new"
+mv "$PROC/meminfo.new" "$PROC/meminfo"
+mem_is 0 "memory without MemAvailable" 100
 set_mem 4000 3000
 mem_is 0 "memory" 25
 
@@ -300,12 +311,15 @@ set_mem 4000 3000
 mem_is 1 "swap without swap" 0
 width_is "swapoff keeps the bar" 4 2
 
-# More cores widen it to the right; when they go offline their bars stay, empty.
-set_stat "300 700" "1000 990" "1250 750" "320 980" "100 0" "100 0" "100 0" "100 0"
+# More cores widen it to the right; when they go offline their bars stay, empty. New
+# cores start from a baseline too, so their first sample leaves them empty.
+set_stat "400 800" "1000 990" "1250 750" "370 1030" "100 0" "100 0" "100 0" "100 0"
 width_is "eight cores" 8 2
+core_is 7 0
+set_stat "400 800" "1000 990" "1250 750" "370 1030" "200 0" "200 0" "200 0" "200 0"
 core_is 7 100
 core_is 4 100
-set_stat "300 700" "1000 990" "1250 750" "320 980"
+set_stat "400 800" "1000 990" "1250 750" "370 1030"
 core_is 7 0
 core_is 4 0
 width_is "four cores again keep the width" 8 2
