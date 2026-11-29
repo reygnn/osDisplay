@@ -3,9 +3,10 @@
  * in the Motif look of mwc (https://github.com/reygnn/mwc), mfm, pulseControl,
  * deskControl and digitalClock.
  *
- * One C file on mtk (mtk/), the toolkit of mwc's clients, which brings the window,
- * the seat, the cursor, the colours and the bevels. One bar per core, left to right
- * in a sunken field, and beside it a field with a bar for memory and one for swap.
+ * On mtk (mtk/), the toolkit of mwc's clients, which brings the window, the seat,
+ * the cursor, the colours and the bevels; the numbers come from numbers.c. One bar
+ * per core, left to right in a sunken field, and beside it a field with a bar for
+ * memory and one for swap.
  * The window is as high as the sister tools with the same font, so they line up in
  * mwc's dock; more cores make it wider, never higher. Its colours are mtk's, the
  * same for all of mwc's clients: the face Mwm*basicBackground from
@@ -23,11 +24,8 @@
  * In mwc it belongs in the dock: Mwm*osDisplay*dock: true.
  */
 #define _GNU_SOURCE
-#include <ctype.h>
 #include <errno.h>
-#include <limits.h>
 #include <locale.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +34,7 @@
 #include <unistd.h>
 
 #include "mtk.h"
+#include "numbers.h"
 #include "version.h"
 
 #define BEV MTK_BEVEL
@@ -45,7 +44,6 @@
 #define BAR_PAD 2       /* between a field's bevel and its bars */
 #define BAR_W 8
 #define BAR_GAP 2
-#define MAX_CORES 4096  /* far beyond what fits on a screen */
 #ifndef MAX            /* glib has them too */
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -53,20 +51,9 @@
 
 /* ---- state -------------------------------------------------------------- */
 
-struct core {
-	uint64_t busy, total;   /* the last sample, since boot */
-	int seen;               /* in the last sample: not offline */
-	int h;                  /* the bar's height in surface pixels */
-};
-
-static const char *proc = "/proc";      /* OSD_PROC: the tests give their own */
+static struct numbers nums = { .proc = "/proc" };  /* OSD_PROC: the tests give their own */
 static int interval_ms = 1000;
-static struct core *cores;
-static int ncores;              /* the most there ever were: the window never shrinks */
-static int mem_h, swap_h;       /* bar heights */
-static int have_swap;           /* swap was there once: its bar stays */
 static int tfd = -1;
-static int changed;             /* a bar moved since the last picture */
 
 static struct mtk *m;
 static struct mtk_window *win;
@@ -75,7 +62,6 @@ static int W, H;
 static int focused;             /* it has the keyboard: the active frame */
 static uint32_t px_track;
 static cairo_t *cr;             /* what fill and bevel draw on */
-static int bar_max;             /* a full bar's height */
 
 /* The height comes from the font as in the sisters: two of their button rows and
  * the gap between. No text is drawn; the font is only there so that the dock lines
@@ -98,137 +84,10 @@ static void theme_init(void)
 	pango_font_description_free(desc);
 	int barh = asc + dsc + 10;
 	H = 2 * (FRAME + PAD) + 2 * barh + GAP;
-	bar_max = MAX(H - 2 * (FRAME + PAD + BEV + BAR_PAD), 1);
+	nums.bar_max = MAX(H - 2 * (FRAME + PAD + BEV + BAR_PAD), 1);
 }
 
-/* ---- the numbers ----------------------------------------------------------- */
-
-static FILE *proc_open(const char *name)
-{
-	char path[PATH_MAX];
-	if ((size_t)snprintf(path, sizeof path, "%s/%s", proc, name) >= sizeof path)
-		return NULL;
-	return fopen(path, "r");
-}
-
-/* part of whole as a bar, rounded; 0 for nothing at all. */
-static int bar(uint64_t part, uint64_t whole)
-{
-	if (!whole)
-		return 0;
-	part = MIN(part, whole);
-	return (int)((part * bar_max + whole / 2) / whole);
-}
-
-static void set_h(int *h, int v)
-{
-	if (*h != v) {
-		*h = v;
-		changed = 1;
-	}
-}
-
-/* The cpuN lines of /proc/stat. The load is what changed since the last sample.
- * The very first sample shows the average since boot, so the window does not start
- * empty; a core that comes or comes back later starts from a baseline instead, as its
- * counters stood still while it was offline. */
-static void read_stat(void)
-{
-	static int warned, sampled;
-	FILE *f = proc_open("stat");
-	if (!f) {
-		if (!warned++)
-			fprintf(stderr, "osDisplay: cannot read %s/stat: %s\n", proc,
-				strerror(errno));
-		return;
-	}
-	for (int i = 0; i < ncores; i++)
-		cores[i].seen = 0;
-	char *line = NULL;      /* the intr line can be long */
-	size_t cap = 0;
-	while (getline(&line, &cap, f) > 0) {
-		if (strncmp(line, "cpu", 3) || !isdigit((unsigned char)line[3]))
-			continue;
-		char *p;
-		long n = strtol(line + 3, &p, 10);
-		if (n < 0 || n >= MAX_CORES)
-			continue;
-		/* user nice system idle iowait irq softirq steal; guest is in user. */
-		uint64_t v[8] = { 0 }, total = 0;
-		for (int i = 0; i < 8; i++) {
-			v[i] = strtoull(p, &p, 10);
-			total += v[i];
-		}
-		uint64_t busy = total - v[3] - v[4];
-		if (n >= ncores) {
-			struct core *c = realloc(cores, (n + 1) * sizeof *c);
-			if (!c)
-				continue;
-			memset(c + ncores, 0, (n + 1 - ncores) * sizeof *c);
-			cores = c;
-			ncores = n + 1;
-			changed = 1;
-		}
-		struct core *c = &cores[n];
-		/* Otherwise the bar stays. Linux never resets these counters, but idle
-		 * and iowait are read one after the other and can step back a little
-		 * when a task leaves iowait in between: that is no new load. Without a
-		 * baseline (total 0) only the very first sample draws. */
-		if ((c->total || !sampled) && total > c->total && busy >= c->busy)
-			set_h(&c->h, bar(busy - c->busy, total - c->total));
-		c->busy = busy;
-		c->total = total;
-		c->seen = 1;
-	}
-	free(line);
-	fclose(f);
-	sampled = 1;
-	for (int i = 0; i < ncores; i++)
-		if (!cores[i].seen) {
-			/* Offline: an empty bar, and the next sample starts afresh. */
-			cores[i].busy = cores[i].total = 0;
-			set_h(&cores[i].h, 0);
-		}
-}
-
-/* Memory in use is what MemAvailable does not count: the cache it can drop is free. */
-static void read_meminfo(void)
-{
-	static int warned;
-	FILE *f = proc_open("meminfo");
-	if (!f) {
-		if (!warned++)
-			fprintf(stderr, "osDisplay: cannot read %s/meminfo: %s\n", proc,
-				strerror(errno));
-		return;
-	}
-	uint64_t total = 0, avail = 0, stotal = 0, sfree = 0;
-	char line[256];
-	while (fgets(line, sizeof line, f)) {
-		unsigned long long v;
-		if (sscanf(line, "MemTotal: %llu", &v) == 1)
-			total = v;
-		else if (sscanf(line, "MemAvailable: %llu", &v) == 1)
-			avail = v;
-		else if (sscanf(line, "SwapTotal: %llu", &v) == 1)
-			stotal = v;
-		else if (sscanf(line, "SwapFree: %llu", &v) == 1)
-			sfree = v;
-	}
-	fclose(f);
-	set_h(&mem_h, bar(total - MIN(avail, total), total));
-	set_h(&swap_h, bar(stotal - MIN(sfree, stotal), stotal));
-	if (stotal && !have_swap) {
-		have_swap = 1;
-		changed = 1;
-	}
-}
-
-static void sample(void)
-{
-	read_stat();
-	read_meminfo();
-}
+/* ---- the timer ------------------------------------------------------------ */
 
 static void arm_timer(void)
 {
@@ -250,9 +109,9 @@ static void timer_fired(struct mtk *mm, int fd, short revents, void *data)
 	uint64_t n;
 	if (read(tfd, &n, sizeof n) <= 0)
 		return;
-	sample();
-	if (changed) {
-		changed = 0;
+	numbers_sample(&nums);
+	if (nums.changed) {
+		nums.changed = 0;
 		layout();
 		mtk_window_redraw(win);
 	}
@@ -273,14 +132,14 @@ static int field_w(int n)
 
 static int nmem(void)
 {
-	return 1 + have_swap;
+	return 1 + nums.have_swap;
 }
 
 /* As wide as the bars need; cores and swap only ever add to it, so that the dock
  * does not move when a core goes offline. */
 static void layout(void)
 {
-	W = 2 * (FRAME + PAD) + field_w(MAX(ncores, 1)) + GAP + field_w(nmem());
+	W = 2 * (FRAME + PAD) + field_w(MAX(nums.ncores, 1)) + GAP + field_w(nmem());
 	if (win)
 		mtk_window_set_size(win, W, H);
 }
@@ -293,9 +152,9 @@ static void draw_field(int x, const int *h, int n)
 	int top = fy + BEV + BAR_PAD;
 	for (int i = 0; i < n; i++) {
 		int bx = x + BEV + BAR_PAD + i * (BAR_W + BAR_GAP);
-		int bh = MIN(h[i], bar_max);
-		fill(px_track, bx, top, BAR_W, bar_max - bh);
-		fill(theme.active.bg, bx, top + bar_max - bh, BAR_W, bh);
+		int bh = MIN(h[i], nums.bar_max);
+		fill(px_track, bx, top, BAR_W, nums.bar_max - bh);
+		fill(theme.active.bg, bx, top + nums.bar_max - bh, BAR_W, bh);
 	}
 }
 
@@ -304,12 +163,12 @@ static void paint(struct mtk_window *w, cairo_t *c, int width, int height, void 
 	cr = c;
 	fill(theme.inactive.bg, 0, 0, W, H);
 	mtk_border(cr, W, H, focused ? &theme.active : &theme.inactive);
-	int n = MAX(ncores, 1);
+	int n = MAX(nums.ncores, 1);
 	static int hs[MAX_CORES];
 	for (int i = 0; i < n; i++)
-		hs[i] = i < ncores ? cores[i].h : 0;
+		hs[i] = i < nums.ncores ? nums.cores[i].h : 0;
 	draw_field(FRAME + PAD, hs, n);
-	int mem[2] = { mem_h, swap_h };
+	int mem[2] = { nums.mem_h, nums.swap_h };
 	draw_field(FRAME + PAD + field_w(n) + GAP, mem, nmem());
 }
 
@@ -363,19 +222,14 @@ int main(int argc, char **argv)
 	}
 	setlocale(LC_ALL, "");
 	const char *iv = getenv("OSD_INTERVAL");
-	if (iv && *iv) {
-		char *end;
-		long v = strtol(iv, &end, 10);
-		if (*end || v < 100 || v > 3600000) {
-			fprintf(stderr, "osDisplay: OSD_INTERVAL is milliseconds from 100 "
-				"to 3600000, not \"%s\"\n", iv);
-			return 1;
-		}
-		interval_ms = v;
+	if (iv && *iv && parse_interval(iv, &interval_ms) < 0) {
+		fprintf(stderr, "osDisplay: OSD_INTERVAL is milliseconds from 100 "
+			"to 3600000, not \"%s\"\n", iv);
+		return 1;
 	}
 	const char *pd = getenv("OSD_PROC");
 	if (pd && *pd)
-		proc = pd;
+		nums.proc = pd;
 
 	if (!(m = mtk_open(&(struct mtk_config){ .name = "osDisplay" })))
 		return 1;
@@ -384,8 +238,8 @@ int main(int argc, char **argv)
 		fprintf(stderr, "osDisplay: no timer: %s\n", strerror(errno));
 		return 1;
 	}
-	theme_init();   /* sample needs bar_max */
-	sample();
+	theme_init();   /* the sample needs bar_max */
+	numbers_sample(&nums);
 	arm_timer();
 	layout();
 	win = mtk_window_new(m, &(struct mtk_window_config){
@@ -395,6 +249,6 @@ int main(int argc, char **argv)
 	int status = mtk_run(m);
 	mtk_close(m);
 	close(tfd);
-	free(cores);
+	numbers_free(&nums);
 	return status;
 }

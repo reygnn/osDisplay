@@ -6,7 +6,7 @@ the look of the Motif window manager. It is made for the dock of
 [deskControl](https://github.com/reygnn/deskControl),
 [pulseControl](https://github.com/reygnn/pulseControl) and
 [digitalClock](https://github.com/reygnn/digitalClock), and runs on any Wayland
-compositor with xdg-shell on Linux. One C file, `osd.c`, on
+compositor with xdg-shell on Linux. `osd.c` and `numbers.c`, which reads `/proc`, on
 [mtk](https://github.com/reygnn/mtk), the toolkit of mwc's clients, vendored in `mtk/`:
 libwayland, xkbcommon, Cairo and Pango.
 
@@ -94,7 +94,12 @@ What is open is written down in BUGS and CAVEATS.
 
 ## Testing
 
-The scales, the seats and the colours are mtk's and tested there.
+    make check
+
+runs the unit tests of `numbers.c` under ASan and UBSan: the bars from `/proc/stat`
+and `/proc/meminfo` of a `/proc` in a temporary directory, the warnings and
+`OSD_INTERVAL`. It needs no compositor. The scales, the seats and the colours are
+mtk's and tested there.
 
     make test
 

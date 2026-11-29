@@ -12,9 +12,23 @@ include $(MTK_DIR)/mtk.mk
 # `make CFLAGS=-O0` must not lose the include paths.
 CFLAGS ?= -O2 -g
 
-osDisplay: osd.c version.h build/gitversion.h $(MTK_DEPS)
-	$(CC) $(MTK_CFLAGS) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ osd.c \
+MODS = numbers.c
+MODS_H = numbers.h
+
+osDisplay: osd.c $(MODS) $(MODS_H) version.h build/gitversion.h $(MTK_DEPS)
+	$(CC) $(MTK_CFLAGS) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ osd.c $(MODS) \
 		$(MTK_SRC) $(MTK_LIBS) $(LDLIBS)
+
+# The modules without Wayland, each under ASan and UBSan. mtk's are tested in mtk.
+UNIT_CFLAGS = -std=c11 -Wall -Wextra -g -O1 -fsanitize=address,undefined \
+	-fno-sanitize-recover=all
+UNITS = build/test_numbers
+
+build/test_numbers: tests/test_numbers.c numbers.c numbers.h | build
+	$(CC) $(UNIT_CFLAGS) -I. -o $@ tests/test_numbers.c numbers.c
+
+check: $(UNITS)
+	@for t in $(UNITS); do echo "$$t"; ./$$t || exit 1; done
 
 build:
 	mkdir -p build
@@ -53,6 +67,6 @@ build/failpoll.so: $(MTK_DIR)/tests/failpoll.c | build
 clean:
 	rm -rf osDisplay build
 
-.PHONY: all install uninstall test clean FORCE
+.PHONY: all install uninstall check test clean FORCE
 # A wayland-scanner run that fails leaves no header that counts as up to date.
 .DELETE_ON_ERROR:
