@@ -1,5 +1,5 @@
 /* input_test.c - input.c: keys through a real xkbcommon keymap and compose table,
- * key repeat, seats, cursor sizes. */
+ * key repeat, seats, cursor sizes, window sizes. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <stdio.h>
@@ -288,6 +288,10 @@ TEST(cursor)
 	CHECK_INT(mtk_buffer_scale(-3), 0);
 	CHECK_INT(mtk_buffer_scale(2), 2);
 	CHECK_INT(mtk_buffer_scale(100), 16);
+}
+
+TEST(size)
+{
 	/* Past what Cairo draws: the largest scale that fits, at least 1. */
 	CHECK_INT(mtk_draw_scale(9000, 120, 4), 3);
 	CHECK_INT(mtk_draw_scale(8191, 120, 4), 4);
@@ -298,6 +302,23 @@ TEST(cursor)
 	/* A pool holds less than 2 GiB: 8192 x 8192 at 3 would be 2.4 GiB. */
 	CHECK_INT(mtk_draw_scale(8192, 8192, 3), 2);
 	CHECK_INT(mtk_draw_scale(8192, 8192, 2), 2);
+	/* A client's size: Cairo's 32767 a side, the width first, then below 2 GiB. */
+	int w = 40000, h = 120;
+	mtk_size_cap(&w, &h);
+	CHECK(w == MTK_CAIRO_MAX && h == 120);
+	w = 300, h = 50000;
+	mtk_size_cap(&w, &h);
+	CHECK(w == 300 && h == MTK_CAIRO_MAX);
+	w = 40000, h = 40000;
+	mtk_size_cap(&w, &h);
+	CHECK(w == MTK_CAIRO_MAX && h == INT32_MAX / 4 / MTK_CAIRO_MAX);
+	w = 30000, h = 30000;
+	mtk_size_cap(&w, &h);
+	CHECK(w == 30000 && h == INT32_MAX / 4 / 30000);
+	CHECK((int64_t)w * 4 * h <= INT32_MAX && mtk_draw_scale(w, h, 1) == 1);
+	w = 8192, h = 8192;
+	mtk_size_cap(&w, &h);
+	CHECK(w == 8192 && h == 8192);
 }
 
 TEST(scroll)
@@ -389,6 +410,7 @@ int main(void)
 	RUN(scroll);
 	RUN(configure_size);
 	RUN(cursor);
+	RUN(size);
 	xkb_state_unref(st);
 	xkb_keymap_unref(map);
 	xkb_context_unref(ctx);

@@ -71,6 +71,16 @@ int mtk_draw_scale(int w, int h, int s)
 	return s;
 }
 
+void mtk_size_cap(int *w, int *h)
+{
+	if (*w > MTK_CAIRO_MAX)
+		*w = MTK_CAIRO_MAX;
+	if (*h > MTK_CAIRO_MAX)
+		*h = MTK_CAIRO_MAX;
+	if (*w > 0 && *h > INT32_MAX / 4 / *w)
+		*h = INT32_MAX / 4 / *w;
+}
+
 int mtk_seats_add(struct mtk_seats *s, unsigned name, unsigned ver)
 {
 	if (s->n == MTK_MAX_SEATS)

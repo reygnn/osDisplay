@@ -70,7 +70,7 @@ mk: build/unit/rc build/unit/input
 
 # make test: the demo in a headless mwc from MWC_DIR (default ../mwc), checked in
 # screenshots, under ASan and UBSan.
-test: build/mtkdemo-asan build/mtkdemo build/failpoll.so
+test: build/mtkdemo-asan build/mtkdemo build/failpoll.so build/failbuf.so
 	MTKDEMO=build/mtkdemo-asan tests/ui.sh
 
 # For tests/ui.sh: a poll that fails. Preloaded into build/mtkdemo; ASan's runtime
@@ -78,9 +78,13 @@ test: build/mtkdemo-asan build/mtkdemo build/failpoll.so
 build/failpoll.so: tests/failpoll.c | build
 	$(CC) -std=c11 -Wall -Wextra -Werror -shared -fPIC -O2 -o $@ $< -ldl
 
+# For tests/ui.sh: a call behind a window's buffer that fails, as FAILBUF names.
+build/failbuf.so: tests/failbuf.c | build
+	$(CC) -std=c11 -Wall -Wextra -Werror -shared -fPIC -O2 -o $@ $< -ldl
+
 # make analyze: GCC's static analyzer over every source file, findings as errors.
 analyze: $(MTK_PROTO_H)
-	@for f in color.c rc.c draw.c input.c field.c wl.c demo/mtkdemo.c tests/failpoll.c; do \
+	@for f in color.c rc.c draw.c input.c field.c wl.c demo/mtkdemo.c tests/failpoll.c tests/failbuf.c; do \
 		echo "analyze $$f"; \
 		$(CC) $(MTK_CFLAGS) -O0 -fanalyzer -Werror -c $$f -o /dev/null || exit 1; \
 	done
