@@ -805,7 +805,11 @@ static void registry_global(void *data, struct wl_registry *r, uint32_t name,
 	} else if (!strcmp(iface, wl_shm_interface.name) && !m->shm) {
 		m->shm = wl_registry_bind(r, name, &wl_shm_interface, 1);
 	} else if (!strcmp(iface, wl_seat_interface.name)) {
-		if (mtk_seats_add(&m->seats, name, ver) && !m->seat)
+		if (!mtk_seats_add(&m->seats, name, ver)) {
+			fprintf(stderr, "%s: out of memory\n", m->cfg.name);
+			exit(1);
+		}
+		if (!m->seat)
 			seat_bind(m, name, ver);
 	} else if (!strcmp(iface, wp_viewporter_interface.name) && !m->viewporter) {
 		m->viewporter = wl_registry_bind(r, name, &wp_viewporter_interface, 1);
@@ -886,6 +890,7 @@ void mtk_close(struct mtk *m)
 		buf_free(m->stale);
 	if (m->seat)
 		seat_drop(m);
+	mtk_seats_free(&m->seats);
 	if (m->cursor_vp)
 		wp_viewport_destroy(m->cursor_vp);
 	if (m->cursor_surf)
