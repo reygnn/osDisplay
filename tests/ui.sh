@@ -413,6 +413,14 @@ grep -q 'ERROR: AddressSanitizer\|runtime error' "$SMOKE_DIR/wide.log" &&
 sed -i '/outputScale/d' "$XDG_CONFIG_HOME/mwc/mwmrc"
 reload_mwc
 
+# ---- past what even scale 1 holds ------------------------------------------------
+# 40000 wide is held to Cairo's 32767 at scale 1, and the client and the compositor
+# are told so: what mtk says is the size of the surface.
+MTKDEMO_FIXED=1 MTKDEMO_WIDTH=40000 start_demo
+check "mtk tells the client 32767" "[ \"\$(ds size)\" = 32767x120 ]"
+check "the surface is 32767" "[ \"\$(get mtkdemo w)\" = 32767 ]"
+quit_demo Escape
+
 # ---- IRIX's client palette -------------------------------------------------------
 # The client's face is Mwm*basicBackground, else #c4c4c4, whatever mwc's frames are;
 # its border keeps the active frame colour, as mwc's frames do.
@@ -436,6 +444,19 @@ st=$?
 [ $st = 1 ] && [ "$err" = "mtkdemo: poll: Cannot allocate memory" ] ||
 	fail "a failing poll: status $st, \"$err\""
 echo "ok: a failing poll is told as such"
+
+# ---- a buffer that cannot be made -------------------------------------------------
+# Each call by its name: a kernel without memfd_create is not out of memory.
+for call in memfd_create ftruncate mmap; do
+	err=$(FAILBUF=$call LD_PRELOAD=$MTK_DIR/build/failbuf.so WAYLAND_DISPLAY=wayland-0 \
+		"$MTK_DIR/build/mtkdemo" 2>&1 >/dev/null)
+	st=$?
+	case $call in memfd_create) why="Function not implemented" ;;
+	*) why="Cannot allocate memory" ;; esac
+	[ $st = 1 ] && [ "$err" = "mtkdemo: cannot create a 300x120 buffer: $call: $why" ] ||
+		fail "a failing $call: status $st, \"$err\""
+	echo "ok: a failing $call is told as such"
+done
 
 stop_mwc
 grep -q 'ERROR: AddressSanitizer\|runtime error' "$DEMO_LOG" &&

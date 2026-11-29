@@ -181,20 +181,32 @@ static void buf_release(void *data, struct wl_buffer *wl)
 
 static const struct wl_buffer_listener buf_listener = { buf_release };
 
+static _Noreturn void buf_fail(struct mtk *m, int w, int h, const char *call)
+{
+	fprintf(stderr, "%s: cannot create a %dx%d buffer: %s: %s\n", m->cfg.name, w, h,
+		call, strerror(errno));
+	exit(1);
+}
+
 static struct shmbuf *buf_new(struct mtk *m, int w, int h)
 {
 	int stride = cairo_format_stride_for_width(CAIRO_FORMAT_RGB24, w);
 	size_t size = (size_t)stride * h;
 	struct shmbuf *b = calloc(1, sizeof *b);
-	int fd = memfd_create(m->cfg.name, MFD_CLOEXEC);
-	void *data = MAP_FAILED;
-	if (b && fd >= 0 && ftruncate(fd, size) == 0)
-		data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (data == MAP_FAILED) {
-		fprintf(stderr, "%s: no memory for a %dx%d buffer: %s\n", m->cfg.name, w,
-			h, strerror(errno));
+	if (!b) {
+		fprintf(stderr, "%s: out of memory\n", m->cfg.name);
 		exit(1);
 	}
+	/* The call that failed, not "no memory": memfd_create is missing before
+	 * Linux 3.17, and backports make the kernel's version no test. */
+	int fd = memfd_create(m->cfg.name, MFD_CLOEXEC);
+	if (fd < 0)
+		buf_fail(m, w, h, "memfd_create");
+	if (ftruncate(fd, size) != 0)
+		buf_fail(m, w, h, "ftruncate");
+	void *data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (data == MAP_FAILED)
+		buf_fail(m, w, h, "mmap");
 	struct wl_shm_pool *pool = wl_shm_create_pool(m->shm, fd, size);
 	b->wl = wl_shm_pool_create_buffer(pool, 0, w, h, stride, WL_SHM_FORMAT_XRGB8888);
 	wl_shm_pool_destroy(pool);
@@ -281,13 +293,9 @@ static const struct wl_callback_listener frame_listener = { frame_done };
 /* 0 if the compositor holds both buffers: try again after a release. */
 static int draw(struct mtk_window *win)
 {
+	/* Scale 1 always fits: mtk_size_cap and MTK_MAX_SIZE hold every size. */
 	int s = mtk_draw_scale(win->w, win->h, win->scale);
-	/* Past what even scale 1 allows the buffer is cut: no output is that large. */
-	int bw = win->w * s > MTK_CAIRO_MAX ? MTK_CAIRO_MAX : win->w * s;
-	int bh = win->h * s > MTK_CAIRO_MAX ? MTK_CAIRO_MAX : win->h * s;
-	if (bh > INT32_MAX / 4 / bw)
-		bh = INT32_MAX / 4 / bw;
-	struct shmbuf *b = get_buffer(win, bw, bh);
+	struct shmbuf *b = get_buffer(win, win->w * s, win->h * s);
 	if (!b)
 		return 0;
 	cairo_t *cr = b->cr;
@@ -1042,6 +1050,7 @@ struct mtk_window *mtk_window_new(struct mtk *m, const struct mtk_window_config 
 		.min_w = c->min_width, .min_h = c->min_height, .sized_w = -1,
 		.sized_h = -1,
 	};
+	mtk_size_cap(&win->w, &win->h);
 	win->free_w = win->w;
 	win->free_h = win->h;
 	win->next = m->windows;
@@ -1121,7 +1130,10 @@ void mtk_window_redraw(struct mtk_window *win)
 
 void mtk_window_set_size(struct mtk_window *win, int w, int h)
 {
-	if (w < 1 || h < 1 || (w == win->w && h == win->h && win->sized_w >= 0))
+	if (w < 1 || h < 1)
+		return;
+	mtk_size_cap(&w, &h);
+	if (w == win->w && h == win->h && win->sized_w >= 0)
 		return;
 	win->w = w;
 	win->h = h;
@@ -1185,6 +1197,7 @@ struct mtk_window *mtk_popup_new(struct mtk_window *parent,
 		.scale = parent->scale, .w = c->width > 0 ? c->width : 1,
 		.h = c->height > 0 ? c->height : 1, .pop_x = c->x, .pop_y = c->y,
 	};
+	mtk_size_cap(&win->w, &win->h);
 	win->next = m->windows;
 	m->windows = win;
 	win->surface = wl_compositor_create_surface(m->compositor);
