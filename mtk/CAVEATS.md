@@ -12,6 +12,11 @@ is fixed when they open.
 
 Buffers are XRGB8888, so a window is opaque.
 
+A window draws after the compositor's frame callback, which a hidden window does not
+get. Shown again, it shows its last buffer for one frame, then the new one: the
+client cannot know it is hidden, and drawing without the callback would draw for
+nobody.
+
 It needs wl_compositor 4. It draws at the integer scale the compositor asks for with
 wl_compositor 6. A fractional scale is drawn at the next integer and scaled down by
 the compositor; a compositor with wl_compositor 4 or 5 never asks, and there the
@@ -27,7 +32,12 @@ with 1: the clients have nothing to save.
 
 ## Input
 
-One seat at a time: the oldest announced, the next one when it goes.
+One seat at a time: the oldest announced, the next one when it goes, however many
+there are.
+
+q, Ctrl+Q and Ctrl+W quit by the Latin letter on the key, from any layout of the
+keymap, as Qt finds shortcuts: with Russian and US both, Ctrl+Q is the key of Q. A
+keymap with no Latin layout at all has no q, and there only Esc quits.
 
 When the keyboard leaves, the modifiers held are forgotten, and when the pointer
 goes, its window hears a leave. mwc sends the keyboard's state with every enter and

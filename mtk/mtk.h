@@ -17,7 +17,7 @@
 #include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-compose.h>
 
-#define MTK_VERSION "0.17.0"
+#define MTK_VERSION "0.18.0"
 
 /* ---- colours (color.c) ---------------------------------------------------- */
 
@@ -210,15 +210,16 @@ int mtk_draw_scale(int w, int h, int s);
 void mtk_size_cap(int *w, int *h);
 
 /* The seats the compositor has announced and not removed, oldest first: one is
- * bound, the others wait for it to go. */
-#define MTK_MAX_SEATS 8
+ * bound, the others wait for it to go. As many as are announced: the compositor
+ * does not announce one again. Zeroed to start, mtk_seats_free at the end. */
 struct mtk_seats {
-	unsigned name[MTK_MAX_SEATS], ver[MTK_MAX_SEATS];
-	int n;
+	struct mtk_seat_global { unsigned name, ver; } *at;
+	int n, cap;
 };
 
-/* A seat announced; 0 if the list is full and it is not kept. */
+/* A seat announced; 0 if there is no memory to keep it. */
 int mtk_seats_add(struct mtk_seats *s, unsigned name, unsigned ver);
+void mtk_seats_free(struct mtk_seats *s);
 /* A global removed: dropped if it is a seat in the list. */
 void mtk_seats_remove(struct mtk_seats *s, unsigned name);
 /* The seat to take, the oldest left; 0 if there is none. */

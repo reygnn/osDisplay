@@ -30,9 +30,10 @@ MWC_COLOR = mwc_color.h mwc/color.c mwc/color.h
 # What a module needs of another: also linked, real, and rebuilt with it.
 UNIT_WITH_rc = color.c
 UNIT_WITH_draw = color.c
-# What cannot be made real is wrapped: fopen's path, a malloc that fails.
+# What cannot be made real is wrapped: fopen's path, a malloc or realloc that fails.
 UNIT_LD_rc = -Wl,--wrap=fopen
 UNIT_LD_field = -Wl,--wrap=malloc
+UNIT_LD_input = -Wl,--wrap=realloc
 
 build/unit: | build
 	mkdir -p $@
